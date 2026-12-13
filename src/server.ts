@@ -8,6 +8,18 @@ import { toolErrorResult } from './utils/tool-error.js';
 import { setServerRef } from './utils/server-ref.js';
 import type { DomainName } from './utils/types.js';
 
+/**
+ * Every tool in this server only reads from ThreatLocker, so each one is
+ * labelled read-only. Clients use these hints to tell reads from changes.
+ * A tool that changes anything must set its own annotations instead.
+ */
+export const READ_ONLY_ANNOTATIONS = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: true,
+} as const;
+
 export function createMcpServer(): Server {
   const server = new Server(
     { name: 'threatlocker-mcp', version: '0.1.0' },
@@ -29,7 +41,9 @@ export function createMcpServer(): Server {
       const handler = await getDomainHandler(domain);
       allTools.push(...handler.getTools());
     }
-    return { tools: allTools };
+    return {
+      tools: allTools.map((tool) => ({ ...tool, annotations: tool.annotations ?? { ...READ_ONLY_ANNOTATIONS } })),
+    };
   });
 
   // Route tool calls
